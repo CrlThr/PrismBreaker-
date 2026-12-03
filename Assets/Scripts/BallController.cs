@@ -1,3 +1,4 @@
+using UnityEditor.Build.Content;
 using UnityEngine;
 
 public class BallController : MonoBehaviour
@@ -5,6 +6,7 @@ public class BallController : MonoBehaviour
     [Header("Launch Settings")]
     [SerializeField] private float launchSpeed = 10f; // speed at which the ball is launched
     [SerializeField] private float maxBounceAngle = 70f; // maximum angle bounce at the vertical (70° = ricochet down on the wall) 
+    
 
     [Header("References")]
     [SerializeField] private Transform ballAnchor; // reference to the ball's anchor point
@@ -84,6 +86,8 @@ public class BallController : MonoBehaviour
 
         if(collision.gameObject.CompareTag("Paddle") || collision.gameObject.name == "Paddle")
         {
+            if (collision.contacts.Length > 0 && collision.contacts[0].normal.y < -0.5f) // Check if the collision normal is pointing downwards (indicating a collision from below)
+                return;
             float paddleCenterX =collision.transform.position.x; // get the center x position of the paddle
             float PaddleHalfWidth = collision.collider.bounds.extents.x; // get half the width of the paddle
              
@@ -102,8 +106,20 @@ public class BallController : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
+        if(!isLaunched) return; 
         if (collision.CompareTag("DeadZone") || collision.gameObject.name.Contains("DeadZone"))
         {
+            if(LifeSystem.Instance != null)
+            {
+                LifeSystem.Instance.LoseLife(); // Notify the LifeSystem that a life has been lost
+                if (LifeSystem.Instance.IsGameOver)
+                {
+                    isLaunched = false;
+                    rb.linearVelocity = Vector2.zero;
+                    gameObject.SetActive(false);
+                    return;
+                }
+            }
             ResetToAnchor();
         }
     }
